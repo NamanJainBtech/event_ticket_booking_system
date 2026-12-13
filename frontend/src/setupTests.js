@@ -1,6 +1,10 @@
 import '@testing-library/jest-dom';
 import { TextEncoder, TextDecoder } from 'util';
 
+jest.mock('@/lib/env', () => ({
+  getApiBaseUrl: () => 'http://localhost:5000/api',
+}));
+
 if (typeof global.TextEncoder === 'undefined') {
   global.TextEncoder = TextEncoder;
 }

@@ -4,6 +4,8 @@ const User = require('../models/User');
 const SALT_ROUNDS = 10;
 const MIN_PASSWORD_LENGTH = 8;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const INVALID_CREDENTIALS_MESSAGE = 'Invalid email or password';
+const DUPLICATE_EMAIL_MESSAGE = 'Email is already registered';
 
 function createHttpError(statusCode, message) {
   const error = new Error(message);
@@ -42,6 +44,19 @@ function validateRegistrationInput({ name, email, password } = {}) {
   };
 }
 
+function validateLoginInput({ email, password } = {}) {
+  const normalizedEmail = validateAndNormalizeEmail(email);
+
+  if (typeof password !== 'string' || password.length === 0) {
+    throw createHttpError(400, 'Password is required');
+  }
+
+  return {
+    email: normalizedEmail,
+    password,
+  };
+}
+
 function sanitizeUser(user) {
   return {
     id: String(user._id),
@@ -58,7 +73,7 @@ async function registerUser(input) {
 
   const existingUser = await User.findOne({ email });
   if (existingUser) {
-    throw createHttpError(409, 'Email is already registered');
+    throw createHttpError(409, DUPLICATE_EMAIL_MESSAGE);
   }
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
@@ -73,7 +88,7 @@ async function registerUser(input) {
     });
   } catch (error) {
     if (error && error.code === 11000) {
-      throw createHttpError(409, 'Email is already registered');
+      throw createHttpError(409, DUPLICATE_EMAIL_MESSAGE);
     }
     throw error;
   }
@@ -81,21 +96,17 @@ async function registerUser(input) {
   return sanitizeUser(user);
 }
 
-async function loginUser({ email, password } = {}) {
-  const normalizedEmail = validateAndNormalizeEmail(email);
+async function loginUser(input) {
+  const { email, password } = validateLoginInput(input);
 
-  if (typeof password !== 'string' || password.length === 0) {
-    throw createHttpError(400, 'Password is required');
-  }
-
-  const user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
-  if (!user) {
-    throw createHttpError(401, 'Invalid email or password');
+  const user = await User.findOne({ email }).select('+passwordHash');
+  if (!user || !user.passwordHash) {
+    throw createHttpError(401, INVALID_CREDENTIALS_MESSAGE);
   }
 
   const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
   if (!isPasswordValid) {
-    throw createHttpError(401, 'Invalid email or password');
+    throw createHttpError(401, INVALID_CREDENTIALS_MESSAGE);
   }
 
   return sanitizeUser(user);

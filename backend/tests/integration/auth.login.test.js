@@ -3,7 +3,6 @@ jest.mock('../../src/models/User', () => ({
 }));
 
 jest.mock('bcryptjs', () => ({
-  hash: jest.fn(),
   compare: jest.fn(),
 }));
 

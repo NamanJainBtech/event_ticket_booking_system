@@ -11,11 +11,7 @@ function createHttpError(statusCode, message) {
   return error;
 }
 
-function validateRegistrationInput({ name, email, password } = {}) {
-  if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 100) {
-    throw createHttpError(400, 'Name is required and must be between 2 and 100 characters');
-  }
-
+function validateAndNormalizeEmail(email) {
   if (typeof email !== 'string' || !email.trim()) {
     throw createHttpError(400, 'Email is required');
   }
@@ -24,6 +20,16 @@ function validateRegistrationInput({ name, email, password } = {}) {
   if (!EMAIL_REGEX.test(normalizedEmail)) {
     throw createHttpError(400, 'Please provide a valid email address');
   }
+
+  return normalizedEmail;
+}
+
+function validateRegistrationInput({ name, email, password } = {}) {
+  if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 100) {
+    throw createHttpError(400, 'Name is required and must be between 2 and 100 characters');
+  }
+
+  const normalizedEmail = validateAndNormalizeEmail(email);
 
   if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
     throw createHttpError(400, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
@@ -75,6 +81,27 @@ async function registerUser(input) {
   return sanitizeUser(user);
 }
 
+async function loginUser({ email, password } = {}) {
+  const normalizedEmail = validateAndNormalizeEmail(email);
+
+  if (typeof password !== 'string' || password.length === 0) {
+    throw createHttpError(400, 'Password is required');
+  }
+
+  const user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
+  if (!user) {
+    throw createHttpError(401, 'Invalid email or password');
+  }
+
+  const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+  if (!isPasswordValid) {
+    throw createHttpError(401, 'Invalid email or password');
+  }
+
+  return sanitizeUser(user);
+}
+
 module.exports = {
   registerUser,
+  loginUser,
 };

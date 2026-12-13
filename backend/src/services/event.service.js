@@ -8,6 +8,7 @@ const EVENT_CATEGORIES = Event.EVENT_CATEGORIES || [
   'theatre',
   'other',
 ];
+const DUPLICATE_EVENT_CODE_MESSAGE = 'Event code already exists';
 
 function createHttpError(statusCode, message) {
   const error = new Error(message);
@@ -86,6 +87,62 @@ function parsePositiveInteger(value, fieldName) {
   return value;
 }
 
+async function saveWithDuplicateCheck(operation) {
+  try {
+    return await operation();
+  } catch (error) {
+    if (error && error.code === 11000) {
+      throw createHttpError(409, DUPLICATE_EVENT_CODE_MESSAGE);
+    }
+    throw error;
+  }
+}
+
+function buildDateRangeFilter(startDate, endDate) {
+  if (!startDate && !endDate) {
+    return null;
+  }
+  const range = {};
+  if (startDate) {
+    range.$gte = parseDateTime(startDate, 'startDate');
+  }
+  if (endDate) {
+    range.$lte = parseDateTime(endDate, 'endDate');
+  }
+  if (range.$gte && range.$lte && range.$gte > range.$lte) {
+    throw createHttpError(400, 'startDate cannot be after endDate');
+  }
+  return range;
+}
+
+function buildPriceRangeFilter(minPriceRaw, maxPriceRaw) {
+  const hasMin = minPriceRaw !== undefined && minPriceRaw !== '';
+  const hasMax = maxPriceRaw !== undefined && maxPriceRaw !== '';
+  if (!hasMin && !hasMax) {
+    return null;
+  }
+
+  const range = {};
+  if (hasMin) {
+    const minPrice = Number(minPriceRaw);
+    if (!Number.isFinite(minPrice) || minPrice < 0) {
+      throw createHttpError(400, 'minPrice must be a valid non-negative number');
+    }
+    range.$gte = minPrice;
+  }
+  if (hasMax) {
+    const maxPrice = Number(maxPriceRaw);
+    if (!Number.isFinite(maxPrice) || maxPrice < 0) {
+      throw createHttpError(400, 'maxPrice must be a valid non-negative number');
+    }
+    range.$lte = maxPrice;
+  }
+  if (range.$gte !== undefined && range.$lte !== undefined && range.$gte > range.$lte) {
+    throw createHttpError(400, 'minPrice cannot exceed maxPrice');
+  }
+  return range;
+}
+
 async function createEvent(data = {}) {
   const eventCode = parseEventCode(data.eventCode);
   const name = parseStringField(data.name, 'Event name', 2, 150);
@@ -100,11 +157,11 @@ async function createEvent(data = {}) {
 
   const existing = await Event.findOne({ eventCode });
   if (existing) {
-    throw createHttpError(409, 'Event code already exists');
+    throw createHttpError(409, DUPLICATE_EVENT_CODE_MESSAGE);
   }
 
-  try {
-    return await Event.create({
+  return saveWithDuplicateCheck(() =>
+    Event.create({
       eventCode,
       name,
       venue,
@@ -113,13 +170,8 @@ async function createEvent(data = {}) {
       ticketPrice,
       totalSeats,
       availableSeats: totalSeats,
-    });
-  } catch (error) {
-    if (error && error.code === 11000) {
-      throw createHttpError(409, 'Event code already exists');
-    }
-    throw error;
-  }
+    })
+  );
 }
 
 async function getUpcomingEvents() {
@@ -141,46 +193,14 @@ async function searchEvents(filters = {}) {
     query.category = parseCategory(filters.category);
   }
 
-  if (filters.startDate || filters.endDate) {
-    const dateFilter = {};
-    if (filters.startDate) {
-      dateFilter.$gte = parseDateTime(filters.startDate, 'startDate');
-    }
-    if (filters.endDate) {
-      dateFilter.$lte = parseDateTime(filters.endDate, 'endDate');
-    }
-    if (dateFilter.$gte && dateFilter.$lte && dateFilter.$gte > dateFilter.$lte) {
-      throw createHttpError(400, 'startDate cannot be after endDate');
-    }
-    query.dateTime = dateFilter;
+  const dateRange = buildDateRangeFilter(filters.startDate, filters.endDate);
+  if (dateRange) {
+    query.dateTime = dateRange;
   }
 
-  const hasMinPrice = filters.minPrice !== undefined && filters.minPrice !== '';
-  const hasMaxPrice = filters.maxPrice !== undefined && filters.maxPrice !== '';
-  if (hasMinPrice || hasMaxPrice) {
-    const priceFilter = {};
-    if (hasMinPrice) {
-      const minPrice = Number(filters.minPrice);
-      if (!Number.isFinite(minPrice) || minPrice < 0) {
-        throw createHttpError(400, 'minPrice must be a valid non-negative number');
-      }
-      priceFilter.$gte = minPrice;
-    }
-    if (hasMaxPrice) {
-      const maxPrice = Number(filters.maxPrice);
-      if (!Number.isFinite(maxPrice) || maxPrice < 0) {
-        throw createHttpError(400, 'maxPrice must be a valid non-negative number');
-      }
-      priceFilter.$lte = maxPrice;
-    }
-    if (
-      priceFilter.$gte !== undefined &&
-      priceFilter.$lte !== undefined &&
-      priceFilter.$gte > priceFilter.$lte
-    ) {
-      throw createHttpError(400, 'minPrice cannot exceed maxPrice');
-    }
-    query.ticketPrice = priceFilter;
+  const priceRange = buildPriceRangeFilter(filters.minPrice, filters.maxPrice);
+  if (priceRange) {
+    query.ticketPrice = priceRange;
   }
 
   return Event.find(query).sort({ dateTime: 1 });
@@ -202,7 +222,7 @@ async function updateEvent(eventId, data = {}) {
         _id: { $ne: eventId },
       });
       if (duplicate) {
-        throw createHttpError(409, 'Event code already exists');
+        throw createHttpError(409, DUPLICATE_EVENT_CODE_MESSAGE);
       }
     }
     event.eventCode = normalizedCode;
@@ -241,14 +261,7 @@ async function updateEvent(eventId, data = {}) {
     event.availableSeats = newTotalSeats - bookedSeats;
   }
 
-  try {
-    return await event.save();
-  } catch (error) {
-    if (error && error.code === 11000) {
-      throw createHttpError(409, 'Event code already exists');
-    }
-    throw error;
-  }
+  return saveWithDuplicateCheck(() => event.save());
 }
 
 async function deleteEvent(eventId) {

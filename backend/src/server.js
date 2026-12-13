@@ -2,6 +2,8 @@ const app = require('./app');
 const env = require('./config/env');
 const { connectDB, disconnectDB } = require('./config/db');
 
+const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'];
+
 function closeHttpServer(server) {
   return new Promise((resolve, reject) => {
     if (!server || typeof server.close !== 'function') {
@@ -19,6 +21,16 @@ function closeHttpServer(server) {
   });
 }
 
+async function runShutdownStep(errorPrefix, step) {
+  try {
+    await step();
+    return false;
+  } catch (error) {
+    console.error(errorPrefix, error.message);
+    return true;
+  }
+}
+
 function createShutdownHandler(getServer) {
   let shutdownPromise = null;
 
@@ -28,24 +40,18 @@ function createShutdownHandler(getServer) {
     }
 
     shutdownPromise = (async () => {
-      let hasError = false;
       console.log(`Received ${signal}. Starting graceful shutdown...`);
 
-      try {
-        await closeHttpServer(getServer());
-      } catch (error) {
-        hasError = true;
-        console.error('Error closing HTTP server:', error.message);
-      }
+      const serverCloseFailed = await runShutdownStep(
+        'Error closing HTTP server:',
+        () => closeHttpServer(getServer())
+      );
+      const dbDisconnectFailed = await runShutdownStep(
+        'Error disconnecting MongoDB:',
+        () => disconnectDB()
+      );
 
-      try {
-        await disconnectDB();
-      } catch (error) {
-        hasError = true;
-        console.error('Error disconnecting MongoDB:', error.message);
-      }
-
-      process.exit(hasError ? 1 : 0);
+      process.exit(serverCloseFailed || dbDisconnectFailed ? 1 : 0);
     })();
 
     return shutdownPromise;
@@ -60,8 +66,9 @@ async function startServer() {
     });
 
     const shutdown = createShutdownHandler(() => server);
-    process.on('SIGINT', () => shutdown('SIGINT'));
-    process.on('SIGTERM', () => shutdown('SIGTERM'));
+    SHUTDOWN_SIGNALS.forEach((signal) => {
+      process.on(signal, () => shutdown(signal));
+    });
 
     return server;
   } catch (error) {

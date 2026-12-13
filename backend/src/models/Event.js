@@ -8,6 +8,18 @@ const EVENT_CATEGORIES = Object.freeze([
   'other',
 ]);
 
+function isPositiveFiniteNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function isWithinTotalSeats(value) {
+  // Skip cross-field comparison when totalSeats itself is missing or invalid.
+  if (!Number.isInteger(this.totalSeats) || this.totalSeats < 1) {
+    return true;
+  }
+  return value <= this.totalSeats;
+}
+
 const eventSchema = new mongoose.Schema(
   {
     eventCode: {
@@ -50,8 +62,7 @@ const eventSchema = new mongoose.Schema(
       type: Number,
       required: [true, 'Ticket price is required'],
       validate: {
-        validator: (value) =>
-          typeof value === 'number' && Number.isFinite(value) && value > 0,
+        validator: isPositiveFiniteNumber,
         message: 'Ticket price must be a finite number greater than 0',
       },
     },
@@ -74,12 +85,7 @@ const eventSchema = new mongoose.Schema(
           message: 'Available seats must be a whole number',
         },
         {
-          validator: function validateAvailableSeats(value) {
-            if (typeof this.totalSeats !== 'number') {
-              return true;
-            }
-            return value <= this.totalSeats;
-          },
+          validator: isWithinTotalSeats,
           message: 'Available seats cannot exceed total seats',
         },
       ],
@@ -89,6 +95,9 @@ const eventSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+eventSchema.index({ dateTime: 1 });
+eventSchema.index({ category: 1, dateTime: 1, ticketPrice: 1 });
 
 const Event = mongoose.models.Event || mongoose.model('Event', eventSchema);
 

@@ -147,6 +147,16 @@ describe('Event Model Schema Validation', () => {
       expect(error.errors.category).toBeDefined();
     });
 
+    it('allows past dateTime values at the schema level', async () => {
+      const event = new Event({
+        ...validEventData,
+        dateTime: new Date('2020-01-01T10:00:00.000Z'),
+      });
+      const error = await getValidationError(event);
+
+      expect(error).toBeNull();
+    });
+
     it('rejects invalid dateTime values', async () => {
       const event = new Event({ ...validEventData, dateTime: 'not-a-valid-date' });
       const error = await getValidationError(event);

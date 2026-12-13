@@ -7,6 +7,8 @@ import LoginPage from '@/pages/LoginPage';
 import RegisterPage from '@/pages/RegisterPage';
 import MyBookingsPage from '@/pages/MyBookingsPage';
 import AdminDashboardPage from '@/pages/AdminDashboardPage';
+import CreateEventPage from '@/pages/CreateEventPage';
+import EditEventPage from '@/pages/EditEventPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 
 export default function AppRoutes() {
@@ -23,6 +25,8 @@ export default function AppRoutes() {
 
         <Route element={<AdminRoute />}>
           <Route path="/admin" element={<AdminDashboardPage />} />
+          <Route path="/admin/events/new" element={<CreateEventPage />} />
+          <Route path="/admin/events/:id/edit" element={<EditEventPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

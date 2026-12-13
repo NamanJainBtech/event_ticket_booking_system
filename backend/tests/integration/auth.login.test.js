@@ -12,6 +12,8 @@ const app = require('../../src/app');
 const User = require('../../src/models/User');
 
 describe('POST /api/auth/login', () => {
+  const originalJwtSecret = process.env.JWT_SECRET;
+
   const validCredentials = {
     email: 'alice@example.com',
     password: 'Password123!',
@@ -28,6 +30,18 @@ describe('POST /api/auth/login', () => {
   };
 
   let mockSelect;
+
+  beforeAll(() => {
+    process.env.JWT_SECRET = 'test-jwt-secret-for-integration';
+  });
+
+  afterAll(() => {
+    if (originalJwtSecret === undefined) {
+      delete process.env.JWT_SECRET;
+    } else {
+      process.env.JWT_SECRET = originalJwtSecret;
+    }
+  });
 
   beforeEach(() => {
     jest.clearAllMocks();

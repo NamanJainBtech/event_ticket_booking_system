@@ -11,6 +11,10 @@ function daysFromNow(days) {
   return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
 }
 
+function roundCurrency(amount) {
+  return Math.round(amount * 100) / 100;
+}
+
 const SEED_USERS = [
   {
     name: 'Admin User',
@@ -169,19 +173,16 @@ const SEED_BOOKINGS = [
   },
 ];
 
-async function seedDatabase() {
-  const summary = {
-    users: { inserted: 0, skipped: 0 },
-    events: { inserted: 0, skipped: 0 },
-    bookings: { inserted: 0, skipped: 0 },
-  };
-
+async function seedUsers() {
+  const stats = { inserted: 0, skipped: 0 };
   const userByEmail = new Map();
+
   for (const seedUser of SEED_USERS) {
     const email = seedUser.email.toLowerCase();
     let user = await User.findOne({ email });
+
     if (user) {
-      summary.users.skipped += 1;
+      stats.skipped += 1;
     } else {
       const passwordHash = await bcrypt.hash(seedUser.password, SALT_ROUNDS);
       user = await User.create({
@@ -190,17 +191,25 @@ async function seedDatabase() {
         passwordHash,
         role: seedUser.role,
       });
-      summary.users.inserted += 1;
+      stats.inserted += 1;
     }
+
     userByEmail.set(email, user);
   }
 
+  return { userByEmail, stats };
+}
+
+async function seedEvents() {
+  const stats = { inserted: 0, skipped: 0 };
   const eventByCode = new Map();
+
   for (const seedEvent of SEED_EVENTS) {
     const eventCode = seedEvent.eventCode.toUpperCase();
     let event = await Event.findOne({ eventCode });
+
     if (event) {
-      summary.events.skipped += 1;
+      stats.skipped += 1;
     } else {
       event = await Event.create({
         eventCode,
@@ -212,22 +221,29 @@ async function seedDatabase() {
         totalSeats: seedEvent.totalSeats,
         availableSeats: seedEvent.totalSeats,
       });
-      summary.events.inserted += 1;
+      stats.inserted += 1;
     }
+
     eventByCode.set(eventCode, event);
   }
+
+  return { eventByCode, stats };
+}
+
+async function seedBookings(userByEmail, eventByCode) {
+  const stats = { inserted: 0, skipped: 0 };
 
   for (const seedBooking of SEED_BOOKINGS) {
     const existing = await Booking.findById(seedBooking._id);
     if (existing) {
-      summary.bookings.skipped += 1;
+      stats.skipped += 1;
       continue;
     }
 
     const user = userByEmail.get(seedBooking.userEmail);
     const event = eventByCode.get(seedBooking.eventCode);
     if (!user || !event) {
-      summary.bookings.skipped += 1;
+      stats.skipped += 1;
       continue;
     }
 
@@ -238,33 +254,40 @@ async function seedDatabase() {
         { new: true }
       );
       if (!updatedEvent) {
-        summary.bookings.skipped += 1;
+        stats.skipped += 1;
         continue;
       }
     }
 
-    const totalPrice = Math.round(event.ticketPrice * seedBooking.tickets * 100) / 100;
     await Booking.create({
       _id: seedBooking._id,
       userId: user._id,
       eventId: event._id,
       tickets: seedBooking.tickets,
       ticketPrice: event.ticketPrice,
-      totalPrice,
+      totalPrice: roundCurrency(event.ticketPrice * seedBooking.tickets),
       status: seedBooking.status,
       bookedAt: new Date(),
       cancelledAt: seedBooking.status === 'cancelled' ? new Date() : null,
     });
-    summary.bookings.inserted += 1;
+    stats.inserted += 1;
   }
 
+  return stats;
+}
+
+async function seedDatabase() {
+  const { userByEmail, stats: users } = await seedUsers();
+  const { eventByCode, stats: events } = await seedEvents();
+  const bookings = await seedBookings(userByEmail, eventByCode);
+
   console.log(
-    `Seed summary — Users: +${summary.users.inserted} (${summary.users.skipped} skipped), ` +
-      `Events: +${summary.events.inserted} (${summary.events.skipped} skipped), ` +
-      `Bookings: +${summary.bookings.inserted} (${summary.bookings.skipped} skipped)`
+    `Seed summary — Users: +${users.inserted} (${users.skipped} skipped), ` +
+      `Events: +${events.inserted} (${events.skipped} skipped), ` +
+      `Bookings: +${bookings.inserted} (${bookings.skipped} skipped)`
   );
 
-  return summary;
+  return { users, events, bookings };
 }
 
 async function runSeed() {

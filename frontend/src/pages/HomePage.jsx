@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import EventCard from '@/components/events/EventCard';
 import EventFilters from '@/components/events/EventFilters';
+import BookingDialog from '@/components/events/BookingDialog';
 
 const INITIAL_FILTERS = {
   name: '',
@@ -61,6 +62,7 @@ export default function HomePage() {
   const { isAuthenticated } = useAuth();
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [events, setEvents] = useState([]);
+  const [selectedEvent, setSelectedEvent] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -94,6 +96,19 @@ export default function HomePage() {
   useEffect(() => {
     fetchEvents();
   }, [fetchEvents]);
+
+  function handleBookingSuccess(eventId, booking) {
+    setEvents((prev) =>
+      prev.map((item) =>
+        item._id === eventId
+          ? {
+              ...item,
+              availableSeats: Math.max(0, item.availableSeats - booking.tickets),
+            }
+          : item
+      )
+    );
+  }
 
   if (!isAuthenticated) {
     return (
@@ -203,10 +218,23 @@ export default function HomePage() {
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {events.map((event) => (
-            <EventCard key={event._id} event={event} />
+            <EventCard
+              key={event._id}
+              event={event}
+              onBook={(chosenEvent) => setSelectedEvent(chosenEvent)}
+            />
           ))}
         </div>
       )}
+
+      <BookingDialog
+        event={selectedEvent}
+        open={Boolean(selectedEvent)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setSelectedEvent(null);
+        }}
+        onBooked={handleBookingSuccess}
+      />
     </section>
   );
 }

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const USER_ROLES = Object.freeze(['user', 'admin']);
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const userSchema = new mongoose.Schema(
   {
@@ -27,7 +28,7 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: {
-        values: ['user', 'admin'],
+        values: USER_ROLES,
         message: 'Role must be either user or admin',
       },
       default: 'user',
@@ -39,6 +40,7 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-const User = mongoose.model('User', userSchema);
+const User = mongoose.models.User || mongoose.model('User', userSchema);
 
 module.exports = User;
+module.exports.USER_ROLES = USER_ROLES;

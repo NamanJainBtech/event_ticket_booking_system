@@ -14,6 +14,33 @@ function validateObjectId(id, label) {
   }
 }
 
+function roundCurrency(amount) {
+  return Math.round(amount * 100) / 100;
+}
+
+async function resolveBookingFailureReason(eventId, now) {
+  const event = await Event.findById(eventId);
+  if (!event) {
+    return createHttpError(404, 'Event not found');
+  }
+  if (event.dateTime <= now) {
+    return createHttpError(400, 'Cannot book tickets for a past event');
+  }
+  return createHttpError(400, 'Insufficient available seats');
+}
+
+function validateCancelEligibility(booking, userId) {
+  if (!booking) {
+    throw createHttpError(404, 'Booking not found');
+  }
+  if (String(booking.userId) !== String(userId)) {
+    throw createHttpError(403, 'You are not authorized to cancel this booking');
+  }
+  if (booking.status === 'cancelled') {
+    throw createHttpError(400, 'Booking is already cancelled');
+  }
+}
+
 async function bookTickets(userId, eventId, tickets) {
   validateObjectId(userId, 'user ID');
   validateObjectId(eventId, 'event ID');
@@ -34,18 +61,11 @@ async function bookTickets(userId, eventId, tickets) {
   );
 
   if (!updatedEvent) {
-    const event = await Event.findById(eventId);
-    if (!event) {
-      throw createHttpError(404, 'Event not found');
-    }
-    if (event.dateTime <= now) {
-      throw createHttpError(400, 'Cannot book tickets for a past event');
-    }
-    throw createHttpError(400, 'Insufficient available seats');
+    throw await resolveBookingFailureReason(eventId, now);
   }
 
   const ticketPrice = updatedEvent.ticketPrice;
-  const totalPrice = ticketPrice * tickets;
+  const totalPrice = roundCurrency(ticketPrice * tickets);
 
   try {
     return await Booking.create({
@@ -82,23 +102,12 @@ async function cancelBooking(userId, bookingId) {
     let result;
     await session.withTransaction(async () => {
       const booking = await Booking.findById(bookingId).session(session);
-      if (!booking) {
-        throw createHttpError(404, 'Booking not found');
-      }
-
-      if (String(booking.userId) !== String(userId)) {
-        throw createHttpError(403, 'You are not authorized to cancel this booking');
-      }
-
-      if (booking.status === 'cancelled') {
-        throw createHttpError(400, 'Booking is already cancelled');
-      }
+      validateCancelEligibility(booking, userId);
 
       const event = await Event.findById(booking.eventId).session(session);
       if (!event) {
         throw createHttpError(404, 'Associated event not found');
       }
-
       if (event.dateTime <= new Date()) {
         throw createHttpError(400, 'Cannot cancel booking after the event has started');
       }

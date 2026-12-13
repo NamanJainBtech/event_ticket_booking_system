@@ -8,10 +8,23 @@ const eventRoutes = require('./routes/event.routes');
 const bookingRoutes = require('./routes/booking.routes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
+function parseCorsOrigins(rawOrigin) {
+  if (!rawOrigin || typeof rawOrigin !== 'string') {
+    return false;
+  }
+  const origins = rawOrigin
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  if (origins.length === 0) return false;
+  return origins.length === 1 ? origins[0] : origins;
+}
+
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: env.corsOrigin }));
+app.use(cors({ origin: parseCorsOrigins(env.corsOrigin) }));
 app.use(express.json());
 
 app.use('/api/health', healthRoutes);

@@ -4,7 +4,8 @@ const { connectDB } = require('../src/config/db');
 
 async function handler(req, res) {
   try {
-    if (req.url !== '/api/health') {
+    const pathname = (req.url || '').split('?')[0];
+    if (pathname !== '/api/health') {
       await connectDB(env.mongoUri);
     }
     return app(req, res);

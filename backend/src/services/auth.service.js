@@ -11,7 +11,7 @@ function createHttpError(statusCode, message) {
   return error;
 }
 
-async function registerUser({ name, email, password } = {}) {
+function validateRegistrationInput({ name, email, password } = {}) {
   if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 100) {
     throw createHttpError(400, 'Name is required and must be between 2 and 100 characters');
   }
@@ -29,20 +29,14 @@ async function registerUser({ name, email, password } = {}) {
     throw createHttpError(400, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
   }
 
-  const existingUser = await User.findOne({ email: normalizedEmail });
-  if (existingUser) {
-    throw createHttpError(409, 'Email is already registered');
-  }
-
-  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-
-  const user = await User.create({
+  return {
     name: name.trim(),
     email: normalizedEmail,
-    passwordHash,
-    role: 'user',
-  });
+    password,
+  };
+}
 
+function sanitizeUser(user) {
   return {
     id: String(user._id),
     name: user.name,
@@ -51,6 +45,34 @@ async function registerUser({ name, email, password } = {}) {
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
+}
+
+async function registerUser(input) {
+  const { name, email, password } = validateRegistrationInput(input);
+
+  const existingUser = await User.findOne({ email });
+  if (existingUser) {
+    throw createHttpError(409, 'Email is already registered');
+  }
+
+  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+
+  let user;
+  try {
+    user = await User.create({
+      name,
+      email,
+      passwordHash,
+      role: 'user',
+    });
+  } catch (error) {
+    if (error && error.code === 11000) {
+      throw createHttpError(409, 'Email is already registered');
+    }
+    throw error;
+  }
+
+  return sanitizeUser(user);
 }
 
 module.exports = {

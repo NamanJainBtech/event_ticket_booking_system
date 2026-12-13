@@ -66,6 +66,8 @@ describe('POST /api/auth/register', () => {
       email: 'alice@example.com',
       role: 'user',
     });
+    expect(typeof response.body.token).toBe('string');
+    expect(response.body.token.length).toBeGreaterThan(0);
     expect(response.body).not.toHaveProperty('password');
     expect(response.body).not.toHaveProperty('passwordHash');
   });

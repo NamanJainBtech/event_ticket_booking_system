@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+    "seed": "node src/seed/seed.js",
     "test": "jest --testPathIgnorePatterns=tests/integration --runInBand",
     "test:watch": "jest --testPathIgnorePatterns=tests/integration --watch --runInBand",
     "test:coverage": "jest --testPathIgnorePatterns=tests/integration --coverage --runInBand",

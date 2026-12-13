@@ -6,6 +6,17 @@ function isPositiveFiniteNumber(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
+function createPositivePriceField(label) {
+  return {
+    type: Number,
+    required: [true, `${label} is required`],
+    validate: {
+      validator: isPositiveFiniteNumber,
+      message: `${label} must be a finite number greater than 0`,
+    },
+  };
+}
+
 const bookingSchema = new mongoose.Schema(
   {
     userId: {
@@ -27,24 +38,12 @@ const bookingSchema = new mongoose.Schema(
         message: 'Ticket count must be a whole number',
       },
     },
-    ticketPrice: {
-      type: Number,
-      required: [true, 'Ticket price is required'],
-      validate: {
-        validator: isPositiveFiniteNumber,
-        message: 'Ticket price must be a finite number greater than 0',
-      },
-    },
-    totalPrice: {
-      type: Number,
-      required: [true, 'Total price is required'],
-      validate: {
-        validator: isPositiveFiniteNumber,
-        message: 'Total price must be a finite number greater than 0',
-      },
-    },
+    ticketPrice: createPositivePriceField('Ticket price'),
+    totalPrice: createPositivePriceField('Total price'),
     status: {
       type: String,
+      trim: true,
+      lowercase: true,
       enum: {
         values: BOOKING_STATUSES,
         message: 'Status must be either confirmed or cancelled',
@@ -66,6 +65,9 @@ const bookingSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+bookingSchema.index({ userId: 1, bookedAt: -1 });
+bookingSchema.index({ eventId: 1, status: 1 });
 
 const Booking = mongoose.models.Booking || mongoose.model('Booking', bookingSchema);
 

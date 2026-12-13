@@ -95,8 +95,8 @@ describe('Booking Model Schema Validation', () => {
       expect(eventError.errors.eventId).toBeDefined();
     });
 
-    it('rejects ticket quantities that are zero, negative, or fractional', async () => {
-      const invalidTickets = [0, -1, 1.5];
+    it('rejects ticket quantities that are zero, negative, fractional, or non-finite', async () => {
+      const invalidTickets = [0, -1, 1.5, Infinity, -Infinity, NaN];
 
       for (const tickets of invalidTickets) {
         const booking = new Booking({ ...validBookingData, tickets });

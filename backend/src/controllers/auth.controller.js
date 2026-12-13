@@ -1,5 +1,8 @@
 const { registerUser } = require('../services/auth.service');
 
+/**
+ * Handle POST /api/auth/register requests.
+ */
 async function register(req, res, next) {
   try {
     const { name, email, password } = req.body || {};

@@ -16,6 +16,10 @@ jest.mock('@/services/event.service', () => ({
   searchEvents: jest.fn().mockResolvedValue([]),
 }));
 
+jest.mock('@/services/booking.service', () => ({
+  getMyBookings: jest.fn().mockResolvedValue([]),
+}));
+
 function createMockJwt(payload) {
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const body = btoa(JSON.stringify(payload));
@@ -179,7 +183,7 @@ describe('Stage 2 - Authentication & Route Protection', () => {
       expect(screen.queryByRole('link', { name: /my bookings/i })).not.toBeInTheDocument();
     });
 
-    it('allows authenticated regular user to access /bookings but restricts /admin', () => {
+    it('allows authenticated regular user to access /bookings but restricts /admin', async () => {
       const userToken = createMockJwt({
         id: 'u1',
         role: 'user',
@@ -192,7 +196,10 @@ describe('Stage 2 - Authentication & Route Protection', () => {
       );
 
       renderWithAuth(['/bookings']);
-      expect(screen.getByRole('heading', { name: /my bookings/i })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: /my bookings/i })
+      ).toBeInTheDocument();
+      expect(await screen.findByText(/no bookings yet/i)).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /^admin$/i })).not.toBeInTheDocument();
     });
 
@@ -213,7 +220,7 @@ describe('Stage 2 - Authentication & Route Protection', () => {
       expect(await screen.findByText(/no events found/i)).toBeInTheDocument();
     });
 
-    it('allows admin user to access /admin and shows Admin nav link', () => {
+    it('allows admin user to access /admin and shows Admin nav link', async () => {
       const adminToken = createMockJwt({
         id: 'a1',
         role: 'admin',
@@ -226,7 +233,10 @@ describe('Stage 2 - Authentication & Route Protection', () => {
       );
 
       renderWithAuth(['/admin']);
-      expect(screen.getByRole('heading', { name: /admin dashboard/i })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: /admin dashboard/i })
+      ).toBeInTheDocument();
+      expect(await screen.findByText(/no upcoming events/i)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: /^admin$/i })).toBeInTheDocument();
     });
   });

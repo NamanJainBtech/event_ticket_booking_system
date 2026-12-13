@@ -10,8 +10,8 @@ describe('Stage 1 - App Layout and Routing', () => {
 
     expect(screen.getByRole('link', { name: /eventhub/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /discover live events/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /events/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^events$/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^sign in$/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /get started/i })).toBeInTheDocument();
   });
 

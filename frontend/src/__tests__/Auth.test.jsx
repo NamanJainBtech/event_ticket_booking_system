@@ -11,6 +11,11 @@ jest.mock('@/services/auth.service', () => ({
   registerRequest: jest.fn(),
 }));
 
+jest.mock('@/services/event.service', () => ({
+  getUpcomingEvents: jest.fn().mockResolvedValue([]),
+  searchEvents: jest.fn().mockResolvedValue([]),
+}));
+
 function createMockJwt(payload) {
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const body = btoa(JSON.stringify(payload));
@@ -94,6 +99,7 @@ describe('Stage 2 - Authentication & Route Protection', () => {
       expect(
         await screen.findByRole('heading', { name: /discover live events/i })
       ).toBeInTheDocument();
+      expect(await screen.findByText(/no events found/i)).toBeInTheDocument();
     });
 
     it('displays backend error message when registration fails', async () => {
@@ -146,6 +152,7 @@ describe('Stage 2 - Authentication & Route Protection', () => {
       expect(
         await screen.findByRole('heading', { name: /discover live events/i })
       ).toBeInTheDocument();
+      expect(await screen.findByText(/no events found/i)).toBeInTheDocument();
     });
 
     it('displays invalid-credential error from backend', async () => {
@@ -189,7 +196,7 @@ describe('Stage 2 - Authentication & Route Protection', () => {
       expect(screen.queryByRole('link', { name: /^admin$/i })).not.toBeInTheDocument();
     });
 
-    it('redirects regular user from /admin to home', () => {
+    it('redirects regular user from /admin to home', async () => {
       const userToken = createMockJwt({
         id: 'u1',
         role: 'user',
@@ -203,6 +210,7 @@ describe('Stage 2 - Authentication & Route Protection', () => {
 
       renderWithAuth(['/admin']);
       expect(screen.getByRole('heading', { name: /discover live events/i })).toBeInTheDocument();
+      expect(await screen.findByText(/no events found/i)).toBeInTheDocument();
     });
 
     it('allows admin user to access /admin and shows Admin nav link', () => {
